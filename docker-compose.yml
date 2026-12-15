@@ -1,0 +1,66 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: jakair_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-jakair}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-jakair_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-jakair_db}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-jakair} -d ${POSTGRES_DB:-jakair_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: jakair_api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-jakair}:${POSTGRES_PASSWORD:-jakair_secret}@db:5432/${POSTGRES_DB:-jakair_db}
+    ports:
+      - "${API_PORT:-8000}:8000"
+    volumes:
+      - ./api:/app/api:ro
+      - ./etl:/app/etl:ro
+      - ./data:/app/data
+      - ./.env:/app/.env:ro
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: jakair_app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-jakair}:${POSTGRES_PASSWORD:-jakair_secret}@db:5432/${POSTGRES_DB:-jakair_db}
+    ports:
+      - "${APP_PORT:-8501}:8501"
+    volumes:
+      - ./app.py:/app/app.py:ro
+      - ./src:/app/src:ro
+      - ./.streamlit:/app/.streamlit:ro
+      - ./scripts:/app/scripts:ro
+      - ./research_reference:/app/research_reference:ro
+      - ./data:/app/data:ro
+      - ./model:/app/model:ro
+
+volumes:
+  postgres_data:

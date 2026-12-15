@@ -1,0 +1,10 @@
+.git
+.gitignore
+__pycache__
+*.pyc
+.DS_Store
+.venv
+venv
+*.bat
+*.sh
+research_reference

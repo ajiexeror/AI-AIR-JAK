@@ -1,0 +1,53 @@
+# Environment variables & credentials
+.env
+.env.local
+.env.*.local
+.cdsapirc
+*.pem
+*.key
+
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.installed.cfg
+*.egg
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+.venv_research/
+venv/
+ENV/
+env/
+
+# Jupyter Notebook checkpoints & local research outputs
+.ipynb_checkpoints/
+research_reference/outputs/
+
+# ETL runtime staging & processed snapshots (keep folder structure via .gitkeep)
+data/sources/**/*.csv
+data/sources/**/*.nc
+data/sources/**/*.json
+data/processed/*.csv
+data/processed/*.parquet
+!data/sources/**/.gitkeep
+!data/processed/.gitkeep
+
+# Logs & temporary files
+*.log
+logs/
+tmp/
+temp/
+
+# OS & Editor files
+.DS_Store
+._*
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
