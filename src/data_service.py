@@ -3,7 +3,6 @@ import os
 from pathlib import Path
 import pandas as pd
 import numpy as np
-from sqlalchemy import create_engine
 from .transformer_numpy import FEATURES, POLLUTANTS
 
 _DB_TO_APP_COLS = {
@@ -41,9 +40,11 @@ _DB_TO_APP_COLS = {
 }
 
 def load_data(path):
+    backend = os.environ.get("DATA_BACKEND", "csv").strip().lower()
     db_url = os.environ.get("DATABASE_URL")
-    if db_url:
+    if backend == "postgres" and db_url:
         try:
+            from sqlalchemy import create_engine
             engine = create_engine(db_url)
             query = """
                 SELECT o.*, s.latitude AS "Latitude", s.longitude AS "Longitude"

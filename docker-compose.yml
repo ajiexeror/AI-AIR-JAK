@@ -31,6 +31,7 @@ services:
     env_file:
       - .env
     environment:
+      DATA_BACKEND: ${DATA_BACKEND:-csv}
       DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-jakair}:${POSTGRES_PASSWORD:-jakair_secret}@db:5432/${POSTGRES_DB:-jakair_db}
     ports:
       - "${API_PORT:-8000}:8000"
@@ -50,6 +51,7 @@ services:
       db:
         condition: service_healthy
     environment:
+      DATA_BACKEND: ${DATA_BACKEND:-csv}
       DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-jakair}:${POSTGRES_PASSWORD:-jakair_secret}@db:5432/${POSTGRES_DB:-jakair_db}
     ports:
       - "${APP_PORT:-8501}:8501"
