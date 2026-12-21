@@ -228,8 +228,9 @@ def get_engine():
     return TransformerNumpyEngine(BASE/"model"/"best_model_Transformer.weights.h5")
 
 @st.cache_resource
-def get_gat_service(artifacts_str: str, dataset_str: str):
-    return load_gat_bilstm_service(Path(artifacts_str), Path(dataset_str))
+def get_gat_service(artifacts_str: str, dataset_str: str = ""):
+    ds_path = Path(dataset_str) if dataset_str else None
+    return load_gat_bilstm_service(Path(artifacts_str), ds_path)
 
 gat_status = get_gat_bilstm_status(BASE)
 df = get_data()
@@ -279,10 +280,17 @@ if selected_engine == "GAT-BiLSTM-AT (Per-Pollutant)":
         try:
             gat_service = get_gat_service(
                 str(gat_status["artifacts_path"]),
-                str(gat_status["dataset_path"]),
+                str(gat_status["dataset_path"]) if gat_status["dataset_path"] else "",
             )
             active_engine = "GAT-BiLSTM-AT"
-            st.sidebar.success("GAT-BiLSTM-AT aktif (6 model independen)")
+            if gat_status["live_ready"]:
+                st.sidebar.success("GAT-BiLSTM-AT aktif (Live PyTorch • 6 model)")
+            else:
+                st.sidebar.success("GAT-BiLSTM-AT aktif (Artifact ZIP • 6 model)")
+                st.sidebar.caption(
+                    "Prediksi, Grouped SHAP & metrik dibaca langsung dari artifact ZIP. "
+                    "Untuk live PyTorch inference, tambahkan: " + ", ".join(gat_status["missing"])
+                )
         except Exception as exc:
             st.sidebar.warning(f"Gagal load GAT-BiLSTM-AT ({exc}). Fallback ke Transformer.")
     else:
@@ -1457,14 +1465,34 @@ elif page == "Explainable AI":
             val_col = "Mean_abs_grouped_SHAP" if "Mean_abs_grouped_SHAP" in gdf.columns else gdf.columns[1]
             feat_col = "Feature_Group" if "Feature_Group" in gdf.columns else gdf.columns[0]
             top = gdf.head(15).sort_values(val_col)
-            fig = px.bar(
-                top, x=val_col, y=feat_col, orientation="h",
-                title=f"Top Grouped SHAP ({shap_scope}) — {p} [GAT-BiLSTM-AT]",
-                color_discrete_sequence=["#1d7a74"],
-            )
-            fig.update_layout(font=dict(color="#1e293b", family="Poppins, sans-serif"), paper_bgcolor="#ffffff", plot_bgcolor="#ffffff")
-            st.plotly_chart(fig, use_container_width=True)
-            st.dataframe(gdf.head(20), use_container_width=True, hide_index=True)
+            sh_c1, sh_c2 = st.columns(2, gap="large")
+            with sh_c1:
+                fig_abs = px.bar(
+                    top, x=val_col, y=feat_col, orientation="h",
+                    title=f"Magnitude (Mean |SHAP|) — {p} ({shap_scope})",
+                    color_discrete_sequence=["#1d7a74"],
+                )
+                fig_abs.update_layout(font=dict(color="#1e293b", family="Poppins, sans-serif"), paper_bgcolor="#ffffff", plot_bgcolor="#ffffff")
+                st.plotly_chart(fig_abs, use_container_width=True)
+            with sh_c2:
+                if "Mean_SHAP" in top.columns:
+                    fig_sgn = go.Figure(
+                        go.Bar(
+                            x=top["Mean_SHAP"],
+                            y=top[feat_col],
+                            orientation="h",
+                            marker_color=["#dc2626" if v >= 0 else "#0f766e" for v in top["Mean_SHAP"]],
+                        )
+                    )
+                    fig_sgn.update_layout(
+                        title=dict(text=f"Direction (Mean Signed SHAP) — {p}", font=dict(color="#1e293b", size=14)),
+                        font=dict(color="#1e293b", family="Poppins, sans-serif"),
+                        paper_bgcolor="#ffffff",
+                        plot_bgcolor="#ffffff",
+                        xaxis=dict(title="Signed SHAP (Merah = Naikkan, Hijau = Turunkan)", zeroline=True, zerolinecolor="#1e293b"),
+                    )
+                    st.plotly_chart(fig_sgn, use_container_width=True)
+            st.dataframe(gdf.head(20).round(4), use_container_width=True, hide_index=True)
         else:
             st.info("File Grouped SHAP untuk polutan/stasiun ini belum ditemukan di dalam artifact GAT-BiLSTM-AT.")
         st.warning("SHAP menjelaskan kontribusi fitur terhadap output model (skala terstandarisasi), bukan kausalitas fisik langsung.")
@@ -1535,10 +1563,23 @@ elif page == "System & Evidence":
     st.dataframe(ck, use_container_width=True, hide_index=True)
 
     if active_engine == "GAT-BiLSTM-AT" and gat_service is not None:
-        st.markdown("### GAT-BiLSTM-AT Metrics (Per Station & Pollutant)")
+        st.markdown("### GAT-BiLSTM-AT Validation Metrics (6 Model Independen)")
         gm = get_gat_metrics(gat_service)
-        if gm is not None and not gm.empty:
-            st.dataframe(gm.round(4), use_container_width=True, hide_index=True)
+        if gm.get("overall") is not None and not gm["overall"].empty:
+            st.markdown("**Overall Held-Out Test Summary (`metric_overall.csv`)**")
+            st.dataframe(gm["overall"].round(4), use_container_width=True, hide_index=True)
+        if gm.get("per_pollutant") is not None and not gm["per_pollutant"].empty:
+            st.markdown("**Metrics per Pollutant (`metrics_each_pollutant.csv` — Test Split)**")
+            pp_test = gm["per_pollutant"][gm["per_pollutant"]["Split"].str.lower() == "test"]
+            st.dataframe(pp_test.round(4), use_container_width=True, hide_index=True)
+        if gm.get("graph_prior") is not None and not gm["graph_prior"].empty:
+            st.markdown("**Spatial Graph Attention Prior Matrix (5 Stasiun AQMS)**")
+            fig_gp = px.imshow(gm["graph_prior"], text_auto=".3f", color_continuous_scale="Teal", aspect="auto")
+            fig_gp.update_layout(font=dict(color="#1e293b", family="Poppins, sans-serif"), height=320, paper_bgcolor="#ffffff")
+            st.plotly_chart(fig_gp, use_container_width=True)
+        if gm.get("by_station") is not None and not gm["by_station"].empty:
+            with st.expander("Detail Metrik per Stasiun & Polutan (metrics_by_station_pollutant.csv)"):
+                st.dataframe(gm["by_station"].round(4), use_container_width=True, hide_index=True)
 
     st.markdown("### Model validation")
     nbm = pd.read_csv(BASE/"data"/"notebook_reported_metrics.csv")
