@@ -381,15 +381,17 @@ def build_traffic_dispersion_polygons(
     selected_station: str = "All Stations",
     pollutant: str = "PM2.5",
     max_radius_km: float = 2.0,
+    agg_fn: str = "mean",
+    guideline: str = "ISPU (KLHK)",
 ) -> pd.DataFrame:
     """
     Build 3 nested, organic, traffic-corridor-stretched dispersion polygons
-    around each Jakarta AQMS station (Outer Yellow -> Moderate Orange -> High Impact Pink/Red),
-    inspired by GIS isochrone / corridor-dispersion mapping.
+    around each Jakarta AQMS station (Outer Yellow -> Moderate Orange -> High Impact Pink/Red).
 
-    The polygon tendrils extend farther along real arterial/toll corridors
-    (`AQMS_CORRIDORS`) proportionally to each corridor's traffic congestion level.
-    Returns a DataFrame ready for PyDeck `PolygonLayer`.
+    Polygon extent dynamically scales with BOTH:
+      1) Pollutant intensity (`pol_val` relative to active ISPU/WHO guideline scale) —
+         smaller pollutant values produce compact zones, larger values expand the plume!
+      2) Real road corridor traffic congestion along `AQMS_CORRIDORS`.
     """
     stations_meta = (
         df[["Station_Name", "Latitude", "Longitude"]]
@@ -404,6 +406,13 @@ def build_traffic_dispersion_polygons(
         else [s for s in AQMS_CORRIDORS.keys() if s in stations_meta.index]
     )
 
+    # Guideline reference scale (value at which dispersion reaches full 1.0x nominal 2 km footprint)
+    if guideline == "WHO":
+        ref_scale_map = {"PM2.5": 45.0, "PM10": 75.0, "NO2": 50.0, "SO2": 60.0, "O3": 70.0, "CO": 35.0}
+    else:
+        ref_scale_map = {p: 85.0 for p in ("PM2.5", "PM10", "NO2", "SO2", "O3", "CO")}
+    ref_val = float(ref_scale_map.get(pollutant, 85.0))
+
     # 3 nested tiers ordered Outer -> Middle -> Inner (translucent light alphas so basemap stays bright & crisp)
     zone_specs = [
         {
@@ -413,6 +422,7 @@ def build_traffic_dispersion_polygons(
             "corridor_amp": 0.36,
             "lobe_sigma": 0.34,
             "val_mult": 0.84,
+            "pol_exp": 0.65,
             "fill_color": [250, 232, 80, 68],     # Soft Translucent Yellow
             "line_color": [37, 117, 232, 200],    # Crisp GIS Blue outer border
             "line_width_m": 35,
@@ -424,6 +434,7 @@ def build_traffic_dispersion_polygons(
             "corridor_amp": 0.35,
             "lobe_sigma": 0.25,
             "val_mult": 1.00,
+            "pol_exp": 0.80,
             "fill_color": [248, 174, 82, 82],     # Soft Translucent Orange
             "line_color": [224, 130, 35, 145],
             "line_width_m": 20,
@@ -435,6 +446,7 @@ def build_traffic_dispersion_polygons(
             "corridor_amp": 0.38,
             "lobe_sigma": 0.14,
             "val_mult": 1.18,
+            "pol_exp": 0.95,
             "fill_color": [238, 92, 126, 98],     # Soft Translucent Coral Pink/Red
             "line_color": [204, 48, 86, 170],
             "line_width_m": 20,
@@ -452,11 +464,18 @@ def build_traffic_dispersion_polygons(
         st_lon = float(stations_meta.loc[sname, "Longitude"])
 
         st_obs = df[df["Station_Name"] == sname]
-        pol_mean = float(pd.to_numeric(st_obs[pollutant], errors="coerce").mean()) if not st_obs.empty and pollutant in st_obs else 50.0
+        pol_series = pd.to_numeric(st_obs[pollutant], errors="coerce").dropna() if not st_obs.empty and pollutant in st_obs else pd.Series(dtype=float)
+        if not pol_series.empty:
+            pol_val = float(getattr(pol_series, agg_fn)())
+        else:
+            pol_val = 0.0
+
+        # Skip drawing dispersion plume if station has no observations for this pollutant in the period
+        if pol_val <= 0.0:
+            continue
+
         obs_speed = float(pd.to_numeric(st_obs["Speed"], errors="coerce").mean()) if not st_obs.empty and "Speed" in st_obs else 30.0
         obs_cong = float(pd.to_numeric(st_obs["Congestion Level"], errors="coerce").mean()) if not st_obs.empty and "Congestion Level" in st_obs else 35.0
-        if np.isnan(pol_mean):
-            pol_mean = 50.0
         if np.isnan(obs_speed):
             obs_speed = 30.0
         if np.isnan(obs_cong):
@@ -466,23 +485,23 @@ def build_traffic_dispersion_polygons(
         spd_cong = float(np.clip((48.0 - obs_speed) / 48.0 * 100.0, 12.0, 88.0))
         st_cong_pct = max(base_cong, spd_cong * 0.88)
 
+        # Normalized pollutant severity ratio (0.1 -> compact, 1.0 -> full 2 km, >1.0 -> expanded)
+        pol_ratio = float(np.clip(pol_val / max(ref_val, 1.0), 0.12, 1.55))
+
         # Extract directional bearings & traffic weights for all corridor branches extending from station
         lobes: list[tuple[float, float]] = []
         for cor in AQMS_CORRIDORS.get(sname, []):
             cor_weight = float(np.clip((st_cong_pct / 100.0) * cor["congestion_bias"], 0.25, 1.25))
             pts = cor["path"]
-            # Sample both endpoints & intermediate vertices so corridors passing near station stretch in both directions
             for lo, la in [pts[0], pts[-1], pts[len(pts) // 2]]:
                 dx = (lo - st_lon) * 111.32 * cos_lat_global
                 dy = (la - st_lat) * 111.32
                 dist = math.hypot(dx, dy)
                 if dist >= 0.12:
                     ang = math.atan2(dy, dx)
-                    # Weight slightly by how far that real corridor reaches (capped at 1.15)
                     reach_w = min(dist / max(max_radius_km, 0.5), 1.15)
                     lobes.append((ang, cor_weight * (0.65 + 0.35 * reach_w)))
 
-        # Deterministic subtle organic coastal/urban roughness per station
         seed_phase = (sum(ord(ch) for ch in sname) % 17) * 0.37
         organic_wobble = (
             0.055 * np.sin(3.0 * thetas + seed_phase)
@@ -492,25 +511,29 @@ def build_traffic_dispersion_polygons(
 
         cos_lat = math.cos(math.radians(st_lat))
         for spec in zone_specs:
-            r_km = np.full_like(thetas, max_radius_km * spec["base_frac"], dtype=float)
+            # Dynamic radius scale driven by pollutant level (small pollutant -> small zone, large -> large zone)
+            pol_scale = float(np.clip(pol_ratio ** spec["pol_exp"], 0.24, 1.32))
+            eff_radius = max_radius_km * pol_scale
+
+            r_km = np.full_like(thetas, eff_radius * spec["base_frac"], dtype=float)
             lobe_sum = np.zeros_like(thetas, dtype=float)
             for ang, w in lobes:
                 d_ang = _angular_diff(thetas, ang)
                 lobe_sum = np.maximum(lobe_sum, w * np.exp(-(d_ang ** 2) / (2.0 * (spec["lobe_sigma"] ** 2))))
 
-            r_km = r_km + (max_radius_km * spec["corridor_amp"]) * lobe_sum
+            r_km = r_km + (eff_radius * spec["corridor_amp"]) * lobe_sum
             r_km = r_km * (1.0 + organic_wobble)
-            r_km = np.clip(r_km, max_radius_km * 0.14, max_radius_km * 1.18)
+            r_km = np.clip(r_km, 0.08, max_radius_km * 1.40)
 
             poly_coords = []
             for th, rk in zip(thetas, r_km):
                 d_lat = (rk * math.sin(th)) / 111.32
                 d_lon = (rk * math.cos(th)) / (111.32 * cos_lat)
                 poly_coords.append([round(st_lon + d_lon, 6), round(st_lat + d_lat, 6)])
-            poly_coords.append(poly_coords[0])  # Close polygon ring
+            poly_coords.append(poly_coords[0])
 
             area_km2 = _polygon_area_km2(poly_coords, ref_lat=st_lat)
-            est_val = round(pol_mean * spec["val_mult"], 1)
+            est_val = round(pol_val * spec["val_mult"], 1)
             max_reach = round(float(r_km.max()), 2)
 
             rows.append(
@@ -530,7 +553,8 @@ def build_traffic_dispersion_polygons(
                 }
             )
 
-    # Ensure outer zones draw first (tier 3 -> 2 -> 1)
+    if not rows:
+        return pd.DataFrame()
     return pd.DataFrame(rows).sort_values(["Tier", "Station_Name"], ascending=[False, True]).reset_index(drop=True)
 
 

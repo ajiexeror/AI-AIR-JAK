@@ -162,7 +162,14 @@ def render_dashboard_page(ctx: dict) -> None:
         station_summary["tooltip_line2"] = station_summary.apply(lambda r: f"NO2: {r['NO2_fmt']} | SO2: {r['SO2_fmt']}", axis=1)
         station_summary["tooltip_line3"] = station_summary.apply(lambda r: f"CO: {r['CO_fmt']} | O3: {r['O3_fmt']}", axis=1)
 
-        disp_polys = build_traffic_dispersion_polygons(period_all, selected_station=dash_station, pollutant=map_pol, max_radius_km=2.0)
+        disp_polys = build_traffic_dispersion_polygons(
+            period_all,
+            selected_station=dash_station,
+            pollutant=map_pol,
+            max_radius_km=2.0,
+            agg_fn=agg_fn,
+            guideline=guideline,
+        )
         disp_geojson = polygons_df_to_geojson(disp_polys)
 
         corridors_df = build_2km_traffic_corridors(period_all, selected_station=dash_station)
