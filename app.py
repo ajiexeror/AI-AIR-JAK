@@ -33,6 +33,13 @@ from src.forecast_service import (
     forecast_traffic_air_1_to_6h,
     evaluate_early_warning,
 )
+from src.gat_bilstm_adapter import (
+    get_gat_bilstm_status,
+    load_gat_bilstm_service,
+    predict_six_pollutants,
+    get_grouped_shap,
+    get_gat_metrics,
+)
 
 st.set_page_config(
     page_title="AI AIR-JAK",
@@ -220,6 +227,11 @@ def get_data():
 def get_engine():
     return TransformerNumpyEngine(BASE/"model"/"best_model_Transformer.weights.h5")
 
+@st.cache_resource
+def get_gat_service(artifacts_str: str, dataset_str: str):
+    return load_gat_bilstm_service(Path(artifacts_str), Path(dataset_str))
+
+gat_status = get_gat_bilstm_status(BASE)
 df = get_data()
 engine = get_engine()
 q = historical_quantiles(df)
@@ -253,6 +265,32 @@ for key, label in nav_items:
 
 page = st.session_state["nav_page"]
 st.sidebar.markdown("---")
+
+engine_options = ["GAT-BiLSTM-AT (Per-Pollutant)", "Transformer (Multi-Pollutant)"]
+default_engine_idx = 0 if gat_status["ready"] else 1
+selected_engine = st.sidebar.selectbox("Model Engine", engine_options, index=default_engine_idx)
+
+active_engine = "Transformer"
+gat_service = None
+gat_pred_meta = None
+
+if selected_engine == "GAT-BiLSTM-AT (Per-Pollutant)":
+    if gat_status["ready"]:
+        try:
+            gat_service = get_gat_service(
+                str(gat_status["artifacts_path"]),
+                str(gat_status["dataset_path"]),
+            )
+            active_engine = "GAT-BiLSTM-AT"
+            st.sidebar.success("GAT-BiLSTM-AT aktif (6 model independen)")
+        except Exception as exc:
+            st.sidebar.warning(f"Gagal load GAT-BiLSTM-AT ({exc}). Fallback ke Transformer.")
+    else:
+        st.sidebar.warning(
+            "GAT-BiLSTM-AT belum siap — fallback otomatis ke Transformer.\n\n"
+            "Lengkapi:\n- " + "\n- ".join(gat_status["missing"])
+        )
+
 role = st.sidebar.selectbox("Mode pengguna", ["Executive", "DLH DKI Jakarta", "Dishub DKI Jakarta", "Validasi TKT 6"])
 stations = sorted(df["Station_Name"].dropna().unique().tolist())
 station = st.sidebar.selectbox("Stasiun AQMS", stations)
@@ -267,7 +305,10 @@ selected_dt = st.sidebar.selectbox(
 )
 row = sdf[sdf["datetime"] == selected_dt].iloc[-1]
 X = feature_row(row)
-pred = engine.predict_frame(X).iloc[0].to_dict()
+if active_engine == "GAT-BiLSTM-AT" and gat_service is not None:
+    pred, gat_pred_meta = predict_six_pollutants(gat_service, station, target_dt=selected_dt)
+else:
+    pred = engine.predict_frame(X).iloc[0].to_dict()
 
 # helper
 def risk_color(r):
@@ -731,7 +772,8 @@ if page == "Dashboard":
         render_threshold_chart(plot_df, "O3", title_lbl)
 
     st.markdown("---")
-    metric_grid("Ringkasan estimasi enam polutan (Transformer Model)")
+    engine_lbl = "GAT-BiLSTM-AT (6 Model Independen)" if active_engine == "GAT-BiLSTM-AT" else "Transformer Multi-Polutan"
+    metric_grid(f"Ringkasan estimasi enam polutan ({engine_lbl})")
 
 # ---------------- Spatial Distribution Analysis (Traffic-Driven Same-Hour) ----------------
 elif page == "Spatial Distribution":
@@ -946,13 +988,15 @@ elif page == "Spatial Distribution":
                     get_position="[Longitude, Latitude]",
                     get_fill_color="fill_color",
                     get_radius="cell_radius_m",
-                    radius_units="meters",
+                    opacity=0.28,
+                    radius_min_pixels=3,
+                    radius_max_pixels=14,
                     stroked=False,
                     pickable=True,
                 )
             )
 
-        # Draw concentric coverage ring outlines
+        # Draw concentric coverage ring outlines (default unit in ScatterplotLayer is meters)
         ring_radii_m = sorted(set([int(r * 1000) for r in [0.5, 1.0, 2.0, sp_radius] if r <= sp_radius]))
         for rm in ring_radii_m:
             sp_layers.append(
@@ -961,10 +1005,9 @@ elif page == "Spatial Distribution":
                     data=ring_centers,
                     get_position="[Longitude, Latitude]",
                     get_radius=rm,
-                    radius_units="meters",
                     filled=False,
                     stroked=True,
-                    get_line_color=[15, 23, 42, 165],
+                    get_line_color=[22, 61, 71, 185],
                     line_width_min_pixels=2,
                     pickable=False,
                 )
@@ -1401,25 +1444,50 @@ elif page == "Forecast & Monitoring":
 
 # ---------------- XAI ----------------
 elif page == "Explainable AI":
-    st.subheader("Global SHAP explanation from the research notebook")
-    p = st.selectbox("Target pollutant", POLLUTANTS)
-    shap_file = BASE/"data"/f"shap_importance_{p.replace('.','_')}.csv"
-    imp = pd.read_csv(shap_file)
-    top = imp.head(15).sort_values("Mean_Abs_SHAP")
-    fig = px.bar(top, x="Mean_Abs_SHAP", y="Feature", orientation="h",
-                 title=f"Top SHAP features — {p}")
-    st.plotly_chart(fig, use_container_width=True)
+    if active_engine == "GAT-BiLSTM-AT" and gat_service is not None:
+        st.subheader("Grouped Signed-SHAP Explanation (GAT-BiLSTM-AT Per-Pollutant)")
+        xc1, xc2 = st.columns([1.0, 1.0])
+        with xc1:
+            p = st.selectbox("Target pollutant", POLLUTANTS, key="gat_shap_pol")
+        with xc2:
+            shap_scope = st.radio("Cakupan SHAP", [f"Stasiun {station}", "Agregat 5 Stasiun"], horizontal=True, key="gat_shap_scope")
+        is_agg = shap_scope == "Agregat 5 Stasiun"
+        gdf = get_grouped_shap(gat_service, station, p, aggregate=is_agg)
+        if gdf is not None and not gdf.empty:
+            val_col = "Mean_abs_grouped_SHAP" if "Mean_abs_grouped_SHAP" in gdf.columns else gdf.columns[1]
+            feat_col = "Feature_Group" if "Feature_Group" in gdf.columns else gdf.columns[0]
+            top = gdf.head(15).sort_values(val_col)
+            fig = px.bar(
+                top, x=val_col, y=feat_col, orientation="h",
+                title=f"Top Grouped SHAP ({shap_scope}) — {p} [GAT-BiLSTM-AT]",
+                color_discrete_sequence=["#1d7a74"],
+            )
+            fig.update_layout(font=dict(color="#1e293b", family="Poppins, sans-serif"), paper_bgcolor="#ffffff", plot_bgcolor="#ffffff")
+            st.plotly_chart(fig, use_container_width=True)
+            st.dataframe(gdf.head(20), use_container_width=True, hide_index=True)
+        else:
+            st.info("File Grouped SHAP untuk polutan/stasiun ini belum ditemukan di dalam artifact GAT-BiLSTM-AT.")
+        st.warning("SHAP menjelaskan kontribusi fitur terhadap output model (skala terstandarisasi), bukan kausalitas fisik langsung.")
+    else:
+        st.subheader("Global SHAP explanation from the research notebook (Transformer)")
+        p = st.selectbox("Target pollutant", POLLUTANTS)
+        shap_file = BASE/"data"/f"shap_importance_{p.replace('.','_')}.csv"
+        imp = pd.read_csv(shap_file)
+        top = imp.head(15).sort_values("Mean_Abs_SHAP")
+        fig = px.bar(top, x="Mean_Abs_SHAP", y="Feature", orientation="h",
+                     title=f"Top SHAP features — {p}")
+        st.plotly_chart(fig, use_container_width=True)
 
-    total = imp["Mean_Abs_SHAP"].sum()
-    traffic = imp[imp["Feature"].isin(["Speed_lag_1","Congestion Level_lag_1"])]["Mean_Abs_SHAP"].sum()
-    spatial = imp[imp["Feature"].isin(["x_km","y_km"])]["Mean_Abs_SHAP"].sum()
-    auto = imp[imp["Feature"]==f"{p}_lag_1"]["Mean_Abs_SHAP"].sum()
-    c1,c2,c3 = st.columns(3)
-    c1.metric("Target lag contribution", f"{100*auto/total:.1f}%")
-    c2.metric("Traffic contribution*", f"{100*traffic/total:.1f}%")
-    c3.metric("Spatial contribution*", f"{100*spatial/total:.1f}%")
-    st.caption("*Share is calculated within the displayed research SHAP table, not a causal effect.")
-    st.warning("SHAP explains model use of features. It does not by itself establish physical causality.")
+        total = imp["Mean_Abs_SHAP"].sum()
+        traffic = imp[imp["Feature"].isin(["Speed_lag_1","Congestion Level_lag_1"])]["Mean_Abs_SHAP"].sum()
+        spatial = imp[imp["Feature"].isin(["x_km","y_km"])]["Mean_Abs_SHAP"].sum()
+        auto = imp[imp["Feature"]==f"{p}_lag_1"]["Mean_Abs_SHAP"].sum()
+        c1,c2,c3 = st.columns(3)
+        c1.metric("Target lag contribution", f"{100*auto/total:.1f}%")
+        c2.metric("Traffic contribution*", f"{100*traffic/total:.1f}%")
+        c3.metric("Spatial contribution*", f"{100*spatial/total:.1f}%")
+        st.caption("*Share is calculated within the displayed research SHAP table, not a causal effect.")
+        st.warning("SHAP explains model use of features. It does not by itself establish physical causality.")
 
 # ---------------- PCMCI ----------------
 elif page == "Causal / Lag Analysis":
@@ -1448,7 +1516,12 @@ elif page == "System & Evidence":
     st.subheader("TKT 6 readiness & evidence")
     model_ok = (BASE/"model"/"best_model_Transformer.weights.h5").exists()
     checks = [
+        ["Active Model Engine", active_engine],
         ["Trained Transformer weights packaged", model_ok],
+        ["GAT-BiLSTM-AT model code integrated (src/gat_bilstm_model.py)", (BASE/"src"/"gat_bilstm_model.py").exists()],
+        ["GAT-BiLSTM-AT PyTorch & sklearn installed", gat_status["torch_installed"] and gat_status["sklearn_installed"]],
+        ["GAT-BiLSTM-AT artifacts detected (model/results_GAT_BiLSTM_AT_Single*)", gat_status["artifacts_path"] is not None],
+        ["GAT-BiLSTM-AT 2024–2025 dataset detected", gat_status["dataset_path"] is not None],
         ["22 research features implemented", len(FEATURES)==22],
         ["Six pollutant outputs", len(pred)==6],
         ["Five AQMS represented", df["Station_Name"].nunique()==5],
@@ -1458,8 +1531,14 @@ elif page == "System & Evidence":
         ["PCMCI research summary integrated", (BASE/"data"/"PCMCI_AQI_Jakarta_2024_Global_Summary.csv").exists()],
         ["Functional inference successful", bool(np.isfinite(list(pred.values())).all())],
     ]
-    ck = pd.DataFrame(checks, columns=["Evidence item","Passed"])
+    ck = pd.DataFrame(checks, columns=["Evidence item","Status / Passed"])
     st.dataframe(ck, use_container_width=True, hide_index=True)
+
+    if active_engine == "GAT-BiLSTM-AT" and gat_service is not None:
+        st.markdown("### GAT-BiLSTM-AT Metrics (Per Station & Pollutant)")
+        gm = get_gat_metrics(gat_service)
+        if gm is not None and not gm.empty:
+            st.dataframe(gm.round(4), use_container_width=True, hide_index=True)
 
     st.markdown("### Model validation")
     nbm = pd.read_csv(BASE/"data"/"notebook_reported_metrics.csv")

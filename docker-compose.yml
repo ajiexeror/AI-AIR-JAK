@@ -61,6 +61,7 @@ services:
       - ./.streamlit:/app/.streamlit:ro
       - ./scripts:/app/scripts:ro
       - ./research_reference:/app/research_reference:ro
+      - ./requirements-gat.txt:/app/requirements-gat.txt:ro
       - ./data:/app/data:ro
       - ./model:/app/model:ro
 

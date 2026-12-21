@@ -1,4 +1,4 @@
-.PHONY: help build up down restart logs seed ps db-shell clean test-model setup-notebook run-notebook run-notebook-2025 etl-era5 etl-tomtom etl-aqms-dishub etl-merge etl-all
+.PHONY: help build up down restart logs seed ps db-shell clean test-model setup-notebook run-notebook run-notebook-2025 etl-era5 etl-tomtom etl-aqms-dishub etl-merge etl-all install-gat
 
 help:
 	@echo "JAK-AIR AI Docker, ETL, API & Research Commands:"
@@ -7,6 +7,7 @@ help:
 	@echo "  make down              - Stop and remove containers"
 	@echo "  make restart           - Restart all services"
 	@echo "  make seed              - Seed PostgreSQL database from CSVs in data/"
+	@echo "  make install-gat       - Install PyTorch CPU & sklearn inside app container for GAT-BiLSTM-AT"
 	@echo "  make etl-era5          - Run ETL 1: Fetch ERA5 meteorology (dummy/live)"
 	@echo "  make etl-tomtom        - Run ETL 2: Fetch TomTom traffic (dummy/live)"
 	@echo "  make etl-aqms-dishub   - Run ETL 3: Ingest AQMS & Dishub data (dummy/live)"
@@ -77,3 +78,7 @@ etl-merge:
 	docker compose exec api python -m etl.merge_to_postgres
 
 etl-all: etl-era5 etl-tomtom etl-aqms-dishub etl-merge
+
+
+install-gat:
+	docker compose exec app pip install --no-cache-dir -r requirements-gat.txt

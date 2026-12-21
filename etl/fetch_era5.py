@@ -14,6 +14,8 @@ from __future__ import annotations
 import argparse
 import math
 import os
+import tempfile
+import zipfile
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -59,66 +61,141 @@ def _relative_humidity_pct(temp_c: np.ndarray, dewpoint_c: np.ndarray) -> np.nda
     return np.clip(100.0 * (num / den), 0.0, 100.0)
 
 
+def _open_era5_dataset(nc_path: Path):
+    """
+    Open an ERA5 NetCDF file with xarray.
+    Handles CDS-2 responses that wrap multiple stream NetCDF files (instant + accum)
+    inside a ZIP archive even when the filename ends with .nc.
+    """
+    import xarray as xr
+
+    if zipfile.is_zipfile(nc_path):
+        tmp_dir = tempfile.TemporaryDirectory()
+        with zipfile.ZipFile(nc_path, "r") as zf:
+            zf.extractall(tmp_dir.name)
+        nc_files = sorted(Path(tmp_dir.name).rglob("*.nc"))
+        if not nc_files:
+            tmp_dir.cleanup()
+            raise RuntimeError(f"ZIP archive {nc_path} contains no .nc files")
+        datasets = [xr.open_dataset(f) for f in nc_files]
+        merged = xr.merge(datasets, compat="override")
+        return merged, datasets, tmp_dir
+
+    ds = xr.open_dataset(nc_path)
+    return ds, [ds], None
+
+
+def _bilinear_interp_point(ds, lat: float, lon: float) -> pd.DataFrame:
+    """
+    Pure-NumPy bilinear interpolation of an ERA5 xarray Dataset at (lat, lon),
+    avoiding hard dependency on SciPy inside slim Docker containers.
+    """
+    lats = np.asarray(ds["latitude"].to_numpy(), dtype=float)
+    lons = np.asarray(ds["longitude"].to_numpy(), dtype=float)
+
+    # Sort ascending indices for clean bracketing (ERA5 latitude is typically descending)
+    lat_order = np.argsort(lats)
+    lon_order = np.argsort(lons)
+    lats_s = lats[lat_order]
+    lons_s = lons[lon_order]
+
+    lat_c = float(np.clip(lat, lats_s[0], lats_s[-1]))
+    lon_c = float(np.clip(lon, lons_s[0], lons_s[-1]))
+
+    i1 = int(np.searchsorted(lats_s, lat_c))
+    i1 = max(1, min(i1, len(lats_s) - 1)) if len(lats_s) > 1 else 0
+    i0 = max(0, i1 - 1)
+
+    j1 = int(np.searchsorted(lons_s, lon_c))
+    j1 = max(1, min(j1, len(lons_s) - 1)) if len(lons_s) > 1 else 0
+    j0 = max(0, j1 - 1)
+
+    wy = (lat_c - lats_s[i0]) / (lats_s[i1] - lats_s[i0]) if i1 != i0 else 0.0
+    wx = (lon_c - lons_s[j0]) / (lons_s[j1] - lons_s[j0]) if j1 != j0 else 0.0
+
+    # Map back to original dataset index positions
+    oi0, oi1 = int(lat_order[i0]), int(lat_order[i1])
+    oj0, oj1 = int(lon_order[j0]), int(lon_order[j1])
+
+    time_coord = "valid_time" if "valid_time" in ds.coords else "time"
+    out = {time_coord: ds[time_coord].to_numpy()}
+    for var in ds.data_vars:
+        da = ds[var]
+        if "latitude" in da.dims and "longitude" in da.dims:
+            v00 = np.asarray(da.isel(latitude=oi0, longitude=oj0).to_numpy(), dtype=float)
+            v01 = np.asarray(da.isel(latitude=oi0, longitude=oj1).to_numpy(), dtype=float)
+            v10 = np.asarray(da.isel(latitude=oi1, longitude=oj0).to_numpy(), dtype=float)
+            v11 = np.asarray(da.isel(latitude=oi1, longitude=oj1).to_numpy(), dtype=float)
+            val = (1 - wy) * ((1 - wx) * v00 + wx * v01) + wy * ((1 - wx) * v10 + wx * v11)
+            out[var] = val
+    return pd.DataFrame(out)
+
+
 def extract_era5_netcdf(nc_path: Path, stations_df: pd.DataFrame) -> pd.DataFrame:
     """
     Read an ERA5 NetCDF file with xarray, bilinear-interpolate to each AQMS station,
     convert units (K->C, Pa->hPa, u/v->wind_speed & wind_direction), and shift UTC -> WIB (+7h).
     """
-    import xarray as xr
-
-    ds = xr.open_dataset(nc_path)
+    ds, opened_list, tmp_dir = _open_era5_dataset(nc_path)
     time_coord = "valid_time" if "valid_time" in ds.coords else "time"
 
     records = []
-    for _, st in stations_df.iterrows():
-        lat = float(st["Latitude"])
-        lon = float(st["Longitude"])
-        point = ds.interp(latitude=lat, longitude=lon, method="linear")
-        pdf = point.to_dataframe().reset_index()
+    try:
+        for _, st in stations_df.iterrows():
+            lat = float(st["Latitude"])
+            lon = float(st["Longitude"])
+            pdf = _bilinear_interp_point(ds, lat, lon)
 
-        # Convert UTC -> WIB (+7h, tz-naive)
-        utc_ts = pd.to_datetime(pdf[time_coord], utc=True)
-        wib_ts = (utc_ts + pd.Timedelta(hours=7)).dt.tz_localize(None)
+            # Convert UTC -> WIB (+7h, tz-naive)
+            utc_ts = pd.to_datetime(pdf[time_coord], utc=True)
+            wib_ts = (utc_ts + pd.Timedelta(hours=7)).dt.tz_localize(None)
 
-        temp_c = pdf["t2m"].to_numpy(dtype=float) - 273.15 if "t2m" in pdf else np.nan
-        dew_c = pdf["d2m"].to_numpy(dtype=float) - 273.15 if "d2m" in pdf else np.nan
-        rh = _relative_humidity_pct(temp_c, dew_c) if "t2m" in pdf and "d2m" in pdf else np.nan
-        pressure_hpa = pdf["sp"].to_numpy(dtype=float) / 100.0 if "sp" in pdf else np.nan
+            temp_c = pdf["t2m"].to_numpy(dtype=float) - 273.15 if "t2m" in pdf else np.nan
+            dew_c = pdf["d2m"].to_numpy(dtype=float) - 273.15 if "d2m" in pdf else np.nan
+            rh = _relative_humidity_pct(temp_c, dew_c) if "t2m" in pdf and "d2m" in pdf else np.nan
+            pressure_hpa = pdf["sp"].to_numpy(dtype=float) / 100.0 if "sp" in pdf else np.nan
 
-        if "u10" in pdf and "v10" in pdf:
-            u10 = pdf["u10"].to_numpy(dtype=float)
-            v10 = pdf["v10"].to_numpy(dtype=float)
-            wind_speed = np.sqrt(u10**2 + v10**2)
-            wind_dir = (np.degrees(np.arctan2(-u10, -v10)) + 360.0) % 360.0
-        else:
-            wind_speed = np.nan
-            wind_dir = np.nan
+            if "u10" in pdf and "v10" in pdf:
+                u10 = pdf["u10"].to_numpy(dtype=float)
+                v10 = pdf["v10"].to_numpy(dtype=float)
+                wind_speed = np.sqrt(u10**2 + v10**2)
+                wind_dir = (np.degrees(np.arctan2(-u10, -v10)) + 360.0) % 360.0
+            else:
+                wind_speed = np.nan
+                wind_dir = np.nan
 
-        precip_mm = pdf["tp"].to_numpy(dtype=float) * 1000.0 if "tp" in pdf else np.nan
-        cloud = pdf["tcc"].to_numpy(dtype=float) if "tcc" in pdf else np.nan
-        blh = pdf["blh"].to_numpy(dtype=float) if "blh" in pdf else np.nan
-        ssrd = pdf["ssrd"].to_numpy(dtype=float) / 3600.0 if "ssrd" in pdf else np.nan
+            precip_mm = pdf["tp"].to_numpy(dtype=float) * 1000.0 if "tp" in pdf else np.nan
+            cloud = pdf["tcc"].to_numpy(dtype=float) if "tcc" in pdf else np.nan
+            blh = pdf["blh"].to_numpy(dtype=float) if "blh" in pdf else np.nan
+            ssrd = pdf["ssrd"].to_numpy(dtype=float) / 3600.0 if "ssrd" in pdf else np.nan
 
-        out = pd.DataFrame(
-            {
-                "station_id": int(st["Station_ID"]),
-                "station_name": str(st["Station_Name"]),
-                "observed_at": wib_ts,
-                "temperature": np.round(temp_c, 2),
-                "dew_point": np.round(dew_c, 2),
-                "humidity": np.round(rh, 2),
-                "wind_speed": np.round(wind_speed, 2),
-                "wind_direction": np.round(wind_dir, 1),
-                "pressure": np.round(pressure_hpa, 2),
-                "precipitation": np.round(precip_mm, 3),
-                "cloud_cover": np.round(cloud, 3),
-                "boundary_layer_height": np.round(blh, 1),
-                "solar_radiation": np.round(ssrd, 2),
-            }
-        )
-        records.append(out)
+            out = pd.DataFrame(
+                {
+                    "station_id": int(st["Station_ID"]),
+                    "station_name": str(st["Station_Name"]),
+                    "observed_at": wib_ts,
+                    "temperature": np.round(temp_c, 2),
+                    "dew_point": np.round(dew_c, 2),
+                    "humidity": np.round(rh, 2),
+                    "wind_speed": np.round(wind_speed, 2),
+                    "wind_direction": np.round(wind_dir, 1),
+                    "pressure": np.round(pressure_hpa, 2),
+                    "precipitation": np.round(precip_mm, 3),
+                    "cloud_cover": np.round(cloud, 3),
+                    "boundary_layer_height": np.round(blh, 1),
+                    "solar_radiation": np.round(ssrd, 2),
+                }
+            )
+            records.append(out)
+    finally:
+        for d in opened_list:
+            try:
+                d.close()
+            except Exception:
+                pass
+        if tmp_dir is not None:
+            tmp_dir.cleanup()
 
-    ds.close()
     return pd.concat(records, ignore_index=True).sort_values(["station_id", "observed_at"])
 
 
@@ -193,6 +270,7 @@ def run(
     nc_path: str | None = None,
     year: str | None = None,
     month: str | None = None,
+    days: list[str] | None = None,
 ) -> Path:
     effective_mode = get_mode(mode)
     stations_df = load_stations()
@@ -200,10 +278,12 @@ def run(
     if nc_path:
         df = extract_era5_netcdf(Path(nc_path), stations_df)
     elif effective_mode == "live":
+        # Default to a known completed ERA5 date if not specified (ERA5 has ~5-day latency)
         ref_dt = now_wib()
-        dl_year = year or str(ref_dt.year)
-        dl_month = month or f"{ref_dt.month:02d}"
-        downloaded_nc = download_era5_from_cds(year=dl_year, month=dl_month)
+        dl_year = year or "2025"
+        dl_month = month or "01"
+        dl_days = [f"{int(d):02d}" for d in days] if days else ["15"]
+        downloaded_nc = download_era5_from_cds(year=dl_year, month=dl_month, days=dl_days)
         df = extract_era5_netcdf(downloaded_nc, stations_df)
     else:
         df = generate_dummy_era5(stations_df, hours=hours)
@@ -221,5 +301,7 @@ if __name__ == "__main__":
     parser.add_argument("--nc-path", type=str, default=None, help="Existing local ERA5 .nc file to interpolate")
     parser.add_argument("--year", type=str, default=None)
     parser.add_argument("--month", type=str, default=None)
+    parser.add_argument("--day", type=str, default=None, help="Single day or comma-separated days (e.g. 15 or 15,16)")
     args = parser.parse_args()
-    run(mode=args.mode, hours=args.hours, nc_path=args.nc_path, year=args.year, month=args.month)
+    day_list = [d.strip() for d in args.day.split(",") if d.strip()] if args.day else None
+    run(mode=args.mode, hours=args.hours, nc_path=args.nc_path, year=args.year, month=args.month, days=day_list)

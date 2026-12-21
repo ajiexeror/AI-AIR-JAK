@@ -286,8 +286,8 @@ def build_traffic_driven_spatial_surface(
     z_span = max(z_max - z_min, 1e-6)
     peak_boost = ((z_max - float(idw_flat[in_coverage].mean())) / max(float(idw_flat[in_coverage].mean()), 1e-6)) * 100.0
 
-    # Downsample slightly for fast smooth PyDeck rendering
-    cell_radius_m = int(max(95, (radius_km * 1000.0) / (grid_n * 0.52)))
+    # Keep circle radius compact & alpha light so stacked grid cells stay airy over the street map
+    cell_radius_m = int(max(65, (radius_km * 1000.0) / (grid_n * 0.78)))
     v_lats = pts_lat[in_coverage]
     v_lons = pts_lon[in_coverage]
     v_est = est_flat[in_coverage]
@@ -306,7 +306,7 @@ def build_traffic_driven_spatial_surface(
                 "Traffic_Index": round(float(trf), 1),
                 "Distance_km": round(float(r_km), 2),
                 "cell_radius_m": cell_radius_m,
-                "fill_color": continuous_gyor_rgba(norm, alpha=170),
+                "fill_color": continuous_gyor_rgba(norm, alpha=90),
             }
         )
 

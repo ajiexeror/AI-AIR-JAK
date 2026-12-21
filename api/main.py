@@ -31,6 +31,9 @@ class IngestRequest(BaseModel):
         default=None,
         description="Opsional: path lokal .nc (ERA5) atau .csv (AQMS/Dishub).",
     )
+    year: Optional[str] = Field(default=None, description="Opsional (ERA5 live): tahun, misal '2025'.")
+    month: Optional[str] = Field(default=None, description="Opsional (ERA5 live): bulan, misal '01'.")
+    days: Optional[list[str]] = Field(default=None, description="Opsional (ERA5 live): daftar tanggal, misal ['15'].")
 
 
 class MergeRequest(BaseModel):
@@ -41,6 +44,30 @@ class RunAllRequest(BaseModel):
     mode: Optional[Literal["dummy", "live"]] = None
     hours: int = Field(default=24, ge=1, le=720)
     upsert_db: bool = True
+
+
+@app.get("/", tags=["System"])
+def root():
+    return {
+        "service": "AI AIR-JAK Data & ETL API",
+        "version": "1.0.0",
+        "status": "running",
+        "data_source_mode": get_mode(),
+        "docs": "/docs",
+        "health": "/health",
+        "endpoints": [
+            "GET  /health",
+            "GET  /api/v1/stations",
+            "GET  /api/v1/observations",
+            "GET  /api/v1/sources/files",
+            "POST /api/v1/ingest/era5",
+            "POST /api/v1/ingest/tomtom",
+            "POST /api/v1/ingest/aqms",
+            "POST /api/v1/ingest/dishub",
+            "POST /api/v1/etl/merge",
+            "POST /api/v1/etl/run-all",
+        ],
+    }
 
 
 @app.get("/health", tags=["System"])
@@ -63,7 +90,14 @@ def health():
 @app.post("/api/v1/ingest/era5", tags=["Ingestion"])
 def ingest_era5(req: IngestRequest = IngestRequest()):
     try:
-        out_path = fetch_era5.run(mode=req.mode, hours=req.hours, nc_path=req.file_path)
+        out_path = fetch_era5.run(
+            mode=req.mode,
+            hours=req.hours,
+            nc_path=req.file_path,
+            year=req.year,
+            month=req.month,
+            days=req.days,
+        )
         return {"source": "era5", "mode": get_mode(req.mode), "file": str(out_path)}
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc))
