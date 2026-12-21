@@ -6,8 +6,10 @@ Swagger docs: http://localhost:8000/docs
 
 from __future__ import annotations
 
+import os
 from typing import Literal, Optional
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from sqlalchemy import create_engine, text
 
@@ -15,10 +17,25 @@ from etl import fetch_era5, fetch_tomtom, ingest_aqms_dishub, merge_to_postgres
 from etl.config import SOURCE_DIRS, get_database_url, get_mode, load_stations
 
 app = FastAPI(
-    title="JAK-AIR AI Data & ETL API",
-    version="1.0.0",
-    description="API Gateway untuk ingestion 4 sumber data (ERA5, TomTom, AQMS DLH/KLHK, Dishub DKI) dan sinkronisasi ke PostgreSQL.",
+    title="AI AIR-JAK SaaS Data & ETL API",
+    version="1.1.0",
+    description="Multi-tenant REST API Gateway untuk ingestion 4 sumber data (ERA5, TomTom, AQMS DLH/KLHK, Dishub DKI), sinkronisasi PostgreSQL, dan observasi kualitas udara Jakarta.",
 )
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+def require_api_key(x_api_key: Optional[str] = Header(default=None, alias="X-API-Key")) -> None:
+    """Enforce X-API-Key header on write/ETL endpoints when SAAS_API_KEY is configured in .env."""
+    expected = os.environ.get("SAAS_API_KEY", "").strip()
+    if expected and x_api_key != expected:
+        raise HTTPException(status_code=401, detail="Invalid or missing X-API-Key header")
 
 
 class IngestRequest(BaseModel):
@@ -87,7 +104,19 @@ def health():
     }
 
 
-@app.post("/api/v1/ingest/era5", tags=["Ingestion"])
+@app.get("/api/v1/tenants", tags=["SaaS"])
+def list_tenants():
+    return {
+        "tenants": [
+            {"tenant_id": "pemprov-dki", "name": "Executive Pemprov DKI", "plan": "Enterprise Gov", "default_guideline": "ISPU (KLHK)"},
+            {"tenant_id": "dlh-dki", "name": "DLH DKI Jakarta", "plan": "Municipal Ops", "default_guideline": "ISPU (KLHK)"},
+            {"tenant_id": "dishub-dki", "name": "Dishub DKI Jakarta", "plan": "Mobility Ops", "default_guideline": "ISPU (KLHK)"},
+            {"tenant_id": "research-lab", "name": "Research & Validation Lab", "plan": "Research Pro", "default_guideline": "WHO"},
+        ]
+    }
+
+
+@app.post("/api/v1/ingest/era5", tags=["Ingestion"], dependencies=[Depends(require_api_key)])
 def ingest_era5(req: IngestRequest = IngestRequest()):
     try:
         out_path = fetch_era5.run(
@@ -103,7 +132,7 @@ def ingest_era5(req: IngestRequest = IngestRequest()):
         raise HTTPException(status_code=500, detail=str(exc))
 
 
-@app.post("/api/v1/ingest/tomtom", tags=["Ingestion"])
+@app.post("/api/v1/ingest/tomtom", tags=["Ingestion"], dependencies=[Depends(require_api_key)])
 def ingest_tomtom(req: IngestRequest = IngestRequest()):
     try:
         out_path = fetch_tomtom.run(mode=req.mode, hours=req.hours)
@@ -112,7 +141,7 @@ def ingest_tomtom(req: IngestRequest = IngestRequest()):
         raise HTTPException(status_code=500, detail=str(exc))
 
 
-@app.post("/api/v1/ingest/aqms", tags=["Ingestion"])
+@app.post("/api/v1/ingest/aqms", tags=["Ingestion"], dependencies=[Depends(require_api_key)])
 def ingest_aqms(req: IngestRequest = IngestRequest()):
     try:
         out_path = ingest_aqms_dishub.run_aqms(mode=req.mode, hours=req.hours, csv_path=req.file_path)
@@ -121,7 +150,7 @@ def ingest_aqms(req: IngestRequest = IngestRequest()):
         raise HTTPException(status_code=500, detail=str(exc))
 
 
-@app.post("/api/v1/ingest/dishub", tags=["Ingestion"])
+@app.post("/api/v1/ingest/dishub", tags=["Ingestion"], dependencies=[Depends(require_api_key)])
 def ingest_dishub(req: IngestRequest = IngestRequest()):
     try:
         out_path = ingest_aqms_dishub.run_dishub(mode=req.mode, hours=req.hours, csv_path=req.file_path)
@@ -130,7 +159,7 @@ def ingest_dishub(req: IngestRequest = IngestRequest()):
         raise HTTPException(status_code=500, detail=str(exc))
 
 
-@app.post("/api/v1/etl/merge", tags=["ETL Pipeline"])
+@app.post("/api/v1/etl/merge", tags=["ETL Pipeline"], dependencies=[Depends(require_api_key)])
 def etl_merge(req: MergeRequest = MergeRequest()):
     try:
         return merge_to_postgres.run(upsert_db=req.upsert_db)
@@ -138,7 +167,7 @@ def etl_merge(req: MergeRequest = MergeRequest()):
         raise HTTPException(status_code=500, detail=str(exc))
 
 
-@app.post("/api/v1/etl/run-all", tags=["ETL Pipeline"])
+@app.post("/api/v1/etl/run-all", tags=["ETL Pipeline"], dependencies=[Depends(require_api_key)])
 def etl_run_all(req: RunAllRequest = RunAllRequest()):
     try:
         era5_file = fetch_era5.run(mode=req.mode, hours=req.hours)

@@ -52,12 +52,16 @@ services:
         condition: service_healthy
     environment:
       DATA_BACKEND: ${DATA_BACKEND:-csv}
+      SAAS_AUTH_ENABLED: ${SAAS_AUTH_ENABLED:-false}
+      SAAS_ACCESS_TOKEN: ${SAAS_ACCESS_TOKEN:-airjak-demo-2026}
+      PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:8000}
       DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-jakair}:${POSTGRES_PASSWORD:-jakair_secret}@db:5432/${POSTGRES_DB:-jakair_db}
     ports:
       - "${APP_PORT:-8501}:8501"
     volumes:
       - ./app.py:/app/app.py:ro
       - ./src:/app/src:ro
+      - ./ui:/app/ui:ro
       - ./.streamlit:/app/.streamlit:ro
       - ./scripts:/app/scripts:ro
       - ./research_reference:/app/research_reference:ro
