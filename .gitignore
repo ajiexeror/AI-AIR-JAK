@@ -23,6 +23,8 @@ __pycache__/
 venv/
 ENV/
 env/
+docs/screenshots/*
+docs/*.docx
 
 # Jupyter Notebook checkpoints & local research outputs
 .ipynb_checkpoints/
