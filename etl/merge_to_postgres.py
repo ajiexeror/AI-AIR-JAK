@@ -94,6 +94,18 @@ def _read_source(source_key: str) -> pd.DataFrame | None:
         return None
     df = pd.read_csv(fpath)
     df["observed_at"] = pd.to_datetime(df["observed_at"], errors="coerce").dt.floor("h")
+    if "station_id" not in df.columns:
+        # e.g. Dishub LIDAR snapshot uses location_code (81 sensors) without AQMS station_id mapping yet
+        if source_key == "dishub" and "vehicle_number" in df.columns:
+            hourly_city = (
+                df.dropna(subset=["observed_at"])
+                .groupby("observed_at", as_index=False)["vehicle_number"]
+                .mean()
+            )
+            hourly_city["vehicle_number"] = hourly_city["vehicle_number"].round(0).astype(int)
+            stations = load_stations()[["Station_ID"]].rename(columns={"Station_ID": "station_id"})
+            return stations.merge(hourly_city, how="cross")
+        return None
     df["station_id"] = df["station_id"].astype(int)
     return df.dropna(subset=["station_id", "observed_at"])
 

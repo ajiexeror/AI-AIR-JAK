@@ -51,6 +51,10 @@ class IngestRequest(BaseModel):
     year: Optional[str] = Field(default=None, description="Opsional (ERA5 live): tahun, misal '2025'.")
     month: Optional[str] = Field(default=None, description="Opsional (ERA5 live): bulan, misal '01'.")
     days: Optional[list[str]] = Field(default=None, description="Opsional (ERA5 live): daftar tanggal, misal ['15'].")
+    date: Optional[str] = Field(
+        default=None,
+        description="Opsional (Dishub LIDAR live): tanggal tunggal YYYY-MM-DD (WIB), misal '2026-12-21'.",
+    )
 
 
 class MergeRequest(BaseModel):
@@ -153,8 +157,13 @@ def ingest_aqms(req: IngestRequest = IngestRequest()):
 @app.post("/api/v1/ingest/dishub", tags=["Ingestion"], dependencies=[Depends(require_api_key)])
 def ingest_dishub(req: IngestRequest = IngestRequest()):
     try:
-        out_path = ingest_aqms_dishub.run_dishub(mode=req.mode, hours=req.hours, csv_path=req.file_path)
-        return {"source": "dishub", "mode": get_mode(req.mode), "file": str(out_path)}
+        out_path = ingest_aqms_dishub.run_dishub(
+            mode=req.mode,
+            hours=req.hours,
+            csv_path=req.file_path,
+            date_str=req.date,
+        )
+        return {"source": "dishub", "mode": get_mode(req.mode), "date": req.date, "file": str(out_path)}
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc))
 

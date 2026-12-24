@@ -13,6 +13,8 @@ Capabilities:
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timedelta, timezone
+import json
 import os
 from pathlib import Path
 import numpy as np
@@ -26,6 +28,8 @@ from etl.config import (
     make_source_path,
 )
 
+WIB = timezone(timedelta(hours=7))
+
 
 def _fetch_json_api(url: str, token: str | None = None) -> list[dict]:
     headers = {"Authorization": f"Bearer {token}"} if token else {}
@@ -33,6 +37,110 @@ def _fetch_json_api(url: str, token: str | None = None) -> list[dict]:
     resp.raise_for_status()
     payload = resp.json()
     return payload["data"] if isinstance(payload, dict) and "data" in payload else payload
+
+
+def generate_dishub_token(token_url: str | None = None) -> str:
+    """Request a fresh 7-day JWT Bearer token from Dishub DKI SPLL Murata25 API."""
+    url = (token_url or os.environ.get("DISHUB_TOKEN_URL", "")).strip()
+    if not url:
+        raise RuntimeError("DISHUB_TOKEN_URL is missing in environment / .env")
+    resp = requests.post(url, headers={"Content-Type": "application/json"}, json={}, timeout=20)
+    resp.raise_for_status()
+    payload = resp.json()
+    token = (
+        payload.get("token")
+        or payload.get("access_token")
+        or (payload.get("data", {}).get("token") if isinstance(payload.get("data"), dict) else None)
+    )
+    if not token:
+        raise RuntimeError(f"Token field not found in Dishub token response keys: {list(payload.keys())}")
+    return str(token)
+
+
+def fetch_dishub_lidar_by_date(
+    date_str: str,
+    api_url: str | None = None,
+    token: str | None = None,
+    token_url: str | None = None,
+) -> dict:
+    """
+    Fetch 1 full day (Asia/Jakarta) of Dishub DKI Sensor LIDAR (SPLL Murata25) data.
+    Automatically refreshes the JWT token via DISHUB_TOKEN_URL if missing or expired (401).
+    """
+    url = (api_url or os.environ.get("DISHUB_API_URL", "")).strip()
+    if not url:
+        raise RuntimeError("DISHUB_API_URL is missing in environment / .env")
+
+    bearer = (token if token is not None else os.environ.get("DISHUB_API_TOKEN", "")).strip()
+    if not bearer:
+        bearer = generate_dishub_token(token_url)
+
+    headers = {
+        "Content-Type": "application/json",
+        "Authorization": f"Bearer {bearer}",
+    }
+    resp = requests.post(url, headers=headers, json={"date": date_str}, timeout=45)
+    if resp.status_code == 401 and (token_url or os.environ.get("DISHUB_TOKEN_URL", "").strip()):
+        bearer = generate_dishub_token(token_url)
+        headers["Authorization"] = f"Bearer {bearer}"
+        resp = requests.post(url, headers=headers, json={"date": date_str}, timeout=45)
+
+    resp.raise_for_status()
+    return resp.json()
+
+
+def _normalize_dishub_lidar_df(records: list[dict]) -> pd.DataFrame:
+    """Normalize Dishub LIDAR Murata25 records into WIB hourly table preserving all sensor fields."""
+    if not records:
+        return pd.DataFrame(
+            columns=[
+                "location_code",
+                "observed_at",
+                "ts1h_utc",
+                "kecepatan",
+                "vol_knd",
+                "vol_mobil",
+                "vol_motor",
+                "vol_bustruk",
+                "vol_smp",
+                "vehicle_number",
+                "speed_kmh",
+            ]
+        )
+
+    df = pd.DataFrame(records).copy()
+    if "ts1h" in df.columns:
+        ts_utc = pd.to_datetime(df["ts1h"], utc=True, errors="coerce")
+        df["observed_at"] = ts_utc.dt.tz_convert("Asia/Jakarta").dt.tz_localize(None).dt.floor("h")
+        df["ts1h_utc"] = df["ts1h"]
+    elif "observed_at" in df.columns:
+        df["observed_at"] = pd.to_datetime(df["observed_at"], errors="coerce").dt.floor("h")
+        df["ts1h_utc"] = ""
+
+    if "vol_knd" in df.columns:
+        df["vehicle_number"] = pd.to_numeric(df["vol_knd"], errors="coerce")
+    if "kecepatan" in df.columns:
+        df["speed_kmh"] = pd.to_numeric(df["kecepatan"], errors="coerce")
+
+    ordered = [
+        c
+        for c in [
+            "location_code",
+            "observed_at",
+            "ts1h_utc",
+            "kecepatan",
+            "vol_knd",
+            "vol_mobil",
+            "vol_motor",
+            "vol_bustruk",
+            "vol_smp",
+            "vehicle_number",
+            "speed_kmh",
+        ]
+        if c in df.columns
+    ]
+    sort_cols = [c for c in ["observed_at", "location_code"] if c in ordered]
+    return df[ordered].sort_values(sort_cols).reset_index(drop=True)
 
 
 def _normalize_aqms_df(df: pd.DataFrame, stations_df: pd.DataFrame) -> pd.DataFrame:
@@ -143,20 +251,35 @@ def run_aqms(mode: str | None = None, hours: int = 24, csv_path: str | None = No
     return out_path
 
 
-def run_dishub(mode: str | None = None, hours: int = 24, csv_path: str | None = None) -> Path:
+def run_dishub(
+    mode: str | None = None,
+    hours: int = 24,
+    csv_path: str | None = None,
+    date_str: str | None = None,
+) -> Path:
     effective_mode = get_mode(mode)
     stations_df = load_stations()
 
     if csv_path:
-        df = pd.read_csv(csv_path)
-        df["observed_at"] = pd.to_datetime(df["observed_at"]).dt.floor("h")
+        src_p = Path(csv_path)
+        if src_p.suffix.lower() == ".json":
+            payload = json.loads(src_p.read_text(encoding="utf-8"))
+            records = payload.get("data", []) if isinstance(payload, dict) else payload
+            df = _normalize_dishub_lidar_df(records)
+        else:
+            df = pd.read_csv(src_p)
+            if "ts1h" in df.columns and "observed_at" not in df.columns:
+                df = _normalize_dishub_lidar_df(df.to_dict(orient="records"))
+            elif "observed_at" in df.columns:
+                df["observed_at"] = pd.to_datetime(df["observed_at"]).dt.floor("h")
     elif effective_mode == "live":
-        api_url = os.environ.get("DISHUB_API_URL", "").strip()
-        if not api_url:
-            raise RuntimeError("DISHUB_API_URL is missing in environment / .env")
-        records = _fetch_json_api(api_url, os.environ.get("DISHUB_API_TOKEN"))
-        df = pd.DataFrame(records)
-        df["observed_at"] = pd.to_datetime(df["observed_at"]).dt.floor("h")
+        target_date = date_str or (datetime.now(WIB) - timedelta(days=1)).strftime("%Y-%m-%d")
+        payload = fetch_dishub_lidar_by_date(date_str=target_date)
+        raw_path = make_source_path("dishub", ext="json")
+        raw_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        records = payload.get("data", []) if isinstance(payload, dict) else payload
+        df = _normalize_dishub_lidar_df(records)
+        print(f"[Dishub:live] Raw JSON ({len(records)} rows, date={target_date}) -> {raw_path}")
     else:
         df = generate_dummy_dishub(stations_df, hours=hours)
 
@@ -171,10 +294,11 @@ def run(
     hours: int = 24,
     aqms_csv: str | None = None,
     dishub_csv: str | None = None,
+    date_str: str | None = None,
 ) -> dict[str, Path]:
     return {
         "aqms": run_aqms(mode=mode, hours=hours, csv_path=aqms_csv),
-        "dishub": run_dishub(mode=mode, hours=hours, csv_path=dishub_csv),
+        "dishub": run_dishub(mode=mode, hours=hours, csv_path=dishub_csv, date_str=date_str),
     }
 
 
@@ -182,7 +306,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Ingest DLH/KLHK AQMS & Dishub DKI traffic data")
     parser.add_argument("--mode", choices=["dummy", "live"], default=None)
     parser.add_argument("--hours", type=int, default=24)
+    parser.add_argument("--date", type=str, default=None, help="Target date YYYY-MM-DD (WIB) for Dishub LIDAR live mode")
     parser.add_argument("--aqms-csv", type=str, default=None)
     parser.add_argument("--dishub-csv", type=str, default=None)
+    parser.add_argument("--source", choices=["all", "aqms", "dishub"], default="all")
     args = parser.parse_args()
-    run(mode=args.mode, hours=args.hours, aqms_csv=args.aqms_csv, dishub_csv=args.dishub_csv)
+    if args.source == "dishub":
+        run_dishub(mode=args.mode, hours=args.hours, csv_path=args.dishub_csv, date_str=args.date)
+    elif args.source == "aqms":
+        run_aqms(mode=args.mode, hours=args.hours, csv_path=args.aqms_csv)
+    else:
+        run(mode=args.mode, hours=args.hours, aqms_csv=args.aqms_csv, dishub_csv=args.dishub_csv, date_str=args.date)
