@@ -1,0 +1,170 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1307.545458333333 1273.1000000000001" width="1307.545458333333" height="1273.1000000000001" style="--bg:#18181B;--fg:#F4F4F5;--line:#71717A;--muted:#A1A1AA;--surface:#27272A;--border:#3F3F46;background:var(--bg)">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap');
+  text { font-family: 'Inter', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<g class="subgraph" data-id="S1" data-label="1. INPUT — 4 Sumber Data Eksternal">
+  <rect x="112.74837499999971" y="40" width="1064.0729999999999" height="113.80000000000001" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="112.74837499999971" y="40" width="1064.0729999999999" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="124.74837499999971" y="54" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">1. INPUT — 4 Sumber Data Eksternal</text>
+</g>
+<g class="subgraph" data-id="S2" data-label="2. ETL &amp; HARMONISASI DATA (etl/ &amp; api/)">
+  <rect x="92.61845833333302" y="213.8" width="1174.9270000000001" height="215.60000000000002" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="92.61845833333302" y="213.8" width="1174.9270000000001" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="104.61845833333302" y="227.8" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">2. ETL &amp; HARMONISASI DATA (etl/ &amp; api/)</text>
+</g>
+<g class="subgraph" data-id="S3" data-label="3. PENYIMPANAN (Staging Files &amp; PostgreSQL 16)">
+  <rect x="343.4304583333332" y="489.40000000000003" width="641.1110000000001" height="181.4" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="343.4304583333332" y="489.40000000000003" width="641.1110000000001" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="355.4304583333332" y="503.40000000000003" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">3. PENYIMPANAN (Staging Files &amp; PostgreSQL 16)</text>
+</g>
+<g class="subgraph" data-id="S4" data-label="4. AI MODELING &amp; ANALYTICS ENGINE (src/)">
+  <rect x="40" y="754.8" width="930.3969999999998" height="251.60000000000002" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="40" y="754.8" width="930.3969999999998" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="52" y="768.8" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">4. AI MODELING &amp; ANALYTICS ENGINE (src/)</text>
+</g>
+<g class="subgraph" data-id="S5" data-label="5. OUTPUT — SaaS Platform &amp; REST API">
+  <rect x="157.2449333333331" y="1066.4" width="958.5549999999998" height="166.7" rx="0" ry="0" fill="var(--_group-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="157.2449333333331" y="1066.4" width="958.5549999999998" height="28" rx="0" ry="0" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="169.2449333333331" y="1080.4" font-size="12" font-weight="600" fill="var(--_text-sec)" dy="4.199999999999999">5. OUTPUT — SaaS Platform &amp; REST API</text>
+</g>
+<polyline class="edge" data-from="I1" data-to="E1" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1047.5918749999996,137.8 1047.5918749999996,195.8 1058.2879583333329,195.8 1058.2879583333329,257.8" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="I2" data-to="E2" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="772.0143749999995,137.8 772.0143749999996,195.8 716.5901249999998,195.8 716.5901249999997,257.8" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="I3" data-to="E2" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="486.80387499999966,137.8 486.80387499999966,197.8 656.369958333333,197.8 656.369958333333,257.8" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="I3" data-to="E3" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="486.80387499999966,137.8 486.80387499999966,197.8 278.163958333333,197.8 278.163958333333,257.8" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="I4" data-to="E3" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="232.34487499999972,137.8 232.34487499999972,195.8 221.6487916666664,195.8 221.64879166666637,257.8" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="E4" data-to="D1" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="656.3699583333331,413.40000000000003 656.3699583333331,473.4000000000001 525.2709583333333,473.4000000000001 525.2709583333333,584.1" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="E4" data-to="D2" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="656.3699583333331,413.40000000000003 656.3699583333331,473.4000000000001 843.8264583333333,473.4000000000001 843.8264583333333,533.4000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="D1" data-to="M1" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="525.2709583333333,637.9 525.2709583333333,736.3499999999999 165.32533333333328,736.3499999999999 165.32533333333328,834.8" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="D1" data-to="M2" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="525.2709583333333,637.9 525.2709583333333,736.3499999999999 492.8963333333332,736.3499999999999 492.8963333333332,834.8" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="D2" data-to="M1" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="843.8264583333333,654.8000000000001 843.8264583333333,744.8 274.65066666666655,744.8 274.65066666666655,834.8" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="D2" data-to="M2" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="843.8264583333333,654.8000000000001 843.8264583333333,744.8 573.8166666666665,744.8 573.8166666666665,834.8" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="D1" data-to="M3" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="525.2709583333333,637.9 525.2709583333333,736.3499999999999 773.2903333333331,736.3499999999999 773.2903333333331,834.8" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="D2" data-to="M3" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="843.8264583333333,654.8000000000001 843.8264583333333,744.8 863.8436666666665,744.8 863.8436666666665,834.8" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="M1" data-to="O1" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="219.98799999999994,888.5999999999999 219.98799999999994,912.5999999999999 574.350183333333,912.5999999999999 574.350183333333,1146.4" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="M2" data-to="O1" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="525.3564999999999,888.5999999999999 525.3564999999999,900.5999999999999 642.450433333333,900.5999999999999 642.450433333333,1146.4" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="M3" data-to="O1" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="818.5669999999998,888.5999999999999 818.5669999999998,1074.4 710.550683333333,1074.4 710.550683333333,1146.4" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="M4" data-to="O1" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="317.74743333333305,990.3999999999999 317.74743333333305,1074.4 710.550683333333,1074.4 710.550683333333,1146.4" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="M2" data-to="O2" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="533.3564999999999,888.5999999999999 533.3564999999999,1048.3999999999999 325.74743333333305,1048.3999999999999 325.7474333333331,1146.4" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="D2" data-to="O3" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="918.6554583333332,654.8000000000001 918.6554583333333,736.8000000000001 1014.0093499999997,736.8000000000001 1014.0093499999997,1048.4 953.225433333333,1048.4 953.225433333333,1146.4" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="E1" data-to="E4" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="1058.287958333333,311.6 1058.287958333333,335.6 656.3699583333331,335.6 656.3699583333331,359.6" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="E2" data-to="E4" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="656.369958333333,311.6 656.369958333333,335.6 656.3699583333331,335.6 656.3699583333331,359.6" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="E3" data-to="E4" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="278.163958333333,311.6 278.163958333333,335.6 656.3699583333331,335.6 656.3699583333331,359.6" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="M1" data-to="M4" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="219.98799999999994,888.5999999999999 219.98799999999994,912.5999999999999 274.65066666666655,912.5999999999999 274.65066666666655,936.5999999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="M2" data-to="M4" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="525.3564999999999,888.5999999999999 525.3564999999999,900.5999999999999 364.46299999999985,900.5999999999999 364.46299999999985,936.5999999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="node" data-id="I1" data-label="ERA5 Copernicus CDS API
+(NetCDF .nc — Meteorologi UTC)" data-shape="rectangle">
+  <rect x="934.3623749999995" y="84" width="226.45899999999997" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1047.5918749999994" y="110.9" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="1047.5918749999994" dy="-3.9000000000000012">ERA5 Copernicus CDS API</tspan><tspan x="1047.5918749999994" dy="16.900000000000002">(NetCDF .nc — Meteorologi UTC)</tspan></text>
+</g>
+<g class="node" data-id="I2" data-label="TomTom Traffic / Area Analysis
+(GeoJSON 2 km — 5 SPKU Jakarta WIB)" data-shape="rectangle">
+  <rect x="637.6663749999996" y="84" width="268.6959999999999" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="772.0143749999995" y="110.9" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="772.0143749999995" dy="-3.9000000000000012">TomTom Traffic / Area Analysis</tspan><tspan x="772.0143749999995" dy="16.900000000000002">(GeoJSON 2 km — 5 SPKU Jakarta WIB)</tspan></text>
+</g>
+<g class="node" data-id="I3" data-label="Dishub DKI Sensor LIDAR
+(SPLL Murata25 API — 81 Titik UTC)" data-shape="rectangle">
+  <rect x="363.9413749999997" y="84" width="245.7249999999999" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="486.80387499999966" y="110.9" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="486.80387499999966" dy="-3.9000000000000012">Dishub DKI Sensor LIDAR</tspan><tspan x="486.80387499999966" dy="16.900000000000002">(SPLL Murata25 API — 81 Titik UTC)</tspan></text>
+</g>
+<g class="node" data-id="I4" data-label="AQMS DLH DKI / KLHK
+(6 Polutan — 5 Stasiun SPKU)" data-shape="rectangle">
+  <rect x="128.74837499999973" y="84" width="207.19299999999998" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="232.34487499999972" y="110.9" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="232.34487499999972" dy="-3.9000000000000012">AQMS DLH DKI / KLHK</tspan><tspan x="232.34487499999972" dy="16.900000000000002">(6 Polutan — 5 Stasiun SPKU)</tspan></text>
+</g>
+<g class="node" data-id="E1" data-label="fetch_era5.py
+Ekstrak ZIP/NetCDF + Bilinear Interp 5 AQMS + UTC ke WIB" data-shape="rectangle">
+  <rect x="865.0304583333331" y="257.8" width="386.515" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1058.287958333333" y="284.7" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="1058.287958333333" dy="-3.9000000000000012">fetch_era5.py</tspan><tspan x="1058.287958333333" dy="16.900000000000002">Ekstrak ZIP/NetCDF + Bilinear Interp 5 AQMS + UTC ke WIB</tspan></text>
+</g>
+<g class="node" data-id="E2" data-label="load_dishub_tomtom.py &amp; fetch_tomtom.py
+Parse GeoJSON 5 SPKU + Parse 81 LIDAR UTC ke WIB" data-shape="rectangle">
+  <rect x="475.70945833333303" y="257.8" width="361.321" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="656.369958333333" y="284.7" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="656.369958333333" dy="-3.9000000000000012">load_dishub_tomtom.py &amp; fetch_tomtom.py</tspan><tspan x="656.369958333333" dy="16.900000000000002">Parse GeoJSON 5 SPKU + Parse 81 LIDAR UTC ke WIB</tspan></text>
+</g>
+<g class="node" data-id="E3" data-label="ingest_aqms_dishub.py
+JWT Auto-Refresh + Normalisasi 6 Polutan &amp; LIDAR" data-shape="rectangle">
+  <rect x="108.61845833333302" y="257.8" width="339.091" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="278.163958333333" y="284.7" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="278.163958333333" dy="-3.9000000000000012">ingest_aqms_dishub.py</tspan><tspan x="278.163958333333" dy="16.900000000000002">JWT Auto-Refresh + Normalisasi 6 Polutan &amp; LIDAR</tspan></text>
+</g>
+<g class="node" data-id="E4" data-label="Spatial-Temporal Merger
+merge_asof Nearest Timeframe + Hitung Fitur Lag-1 (22 Fitur)" data-shape="rectangle">
+  <rect x="460.8894583333332" y="359.6" width="390.9609999999998" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="656.3699583333331" y="386.5" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="656.3699583333331" dy="-3.9000000000000012">Spatial-Temporal Merger</tspan><tspan x="656.3699583333331" dy="16.900000000000002">merge_asof Nearest Timeframe + Hitung Fitur Lag-1 (22 Fitur)</tspan></text>
+</g>
+<g class="node" data-id="D1" data-label="Snapshot File Terstandar
+data/sources/ &amp; data/processed/ (CSV/JSON/NC)" data-shape="rectangle">
+  <rect x="359.4304583333332" y="584.1" width="331.68100000000004" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="525.2709583333333" y="611" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="525.2709583333333" dy="-3.9000000000000012">Snapshot File Terstandar</tspan><tspan x="525.2709583333333" dy="16.900000000000002">data/sources/ &amp; data/processed/ (CSV/JSON/NC)</tspan></text>
+</g>
+<g class="node" data-id="D2" data-label="PostgreSQL jakair_db
+- aqms_stations
+- dishub_lidar_hourly (1.928 rows)
+- tomtom_traffic_hourly (120 rows)
+- combined_traffic_hourly (120 rows)
+- hourly_observations (tabel utama)" data-shape="rectangle">
+  <rect x="719.1114583333333" y="533.4000000000001" width="249.43" height="121.4" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="843.8264583333333" y="594.1000000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="843.8264583333333" dy="-37.70000000000001">PostgreSQL jakair_db</tspan><tspan x="843.8264583333333" dy="16.900000000000002">- aqms_stations</tspan><tspan x="843.8264583333333" dy="16.900000000000002">- dishub_lidar_hourly (1.928 rows)</tspan><tspan x="843.8264583333333" dy="16.900000000000002">- tomtom_traffic_hourly (120 rows)</tspan><tspan x="843.8264583333333" dy="16.900000000000002">- combined_traffic_hourly (120 rows)</tspan><tspan x="843.8264583333333" dy="16.900000000000002">- hourly_observations (tabel utama)</tspan></text>
+</g>
+<g class="node" data-id="M1" data-label="GAT-BiLSTM-AT
+(6 Model Independen per Polutan + Spatial Graph)" data-shape="rectangle">
+  <rect x="56" y="834.8" width="327.9759999999999" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="219.98799999999994" y="861.6999999999999" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="219.98799999999994" dy="-3.9000000000000012">GAT-BiLSTM-AT</tspan><tspan x="219.98799999999994" dy="16.900000000000002">(6 Model Independen per Polutan + Spatial Graph)</tspan></text>
+</g>
+<g class="node" data-id="M2" data-label="Transformer Multi-Pollutant
+(22 Fitur + Rollout Rekursif 1-6 Jam)" data-shape="rectangle">
+  <rect x="411.9759999999999" y="834.8" width="242.76099999999994" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="533.3564999999999" y="861.6999999999999" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="533.3564999999999" dy="-3.9000000000000012">Transformer Multi-Pollutant</tspan><tspan x="533.3564999999999" dy="16.900000000000002">(22 Fitur + Rollout Rekursif 1-6 Jam)</tspan></text>
+</g>
+<g class="node" data-id="M3" data-label="Spatial Dispersion Engine
+(Gaussian Corridor Plume + IDW 2-5 km)" data-shape="rectangle">
+  <rect x="682.7369999999999" y="834.8" width="271.65999999999997" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="818.5669999999998" y="861.6999999999999" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="818.5669999999998" dy="-3.9000000000000012">Spatial Dispersion Engine</tspan><tspan x="818.5669999999998" dy="16.900000000000002">(Gaussian Corridor Plume + IDW 2-5 km)</tspan></text>
+</g>
+<g class="node" data-id="M4" data-label="Explainable AI &amp; Causal
+(Grouped Signed-SHAP + PCMCI Lag-1)" data-shape="rectangle">
+  <rect x="184.83833333333325" y="936.5999999999999" width="269.43699999999995" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="319.5568333333332" y="963.4999999999999" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="319.5568333333332" dy="-3.9000000000000012">Explainable AI &amp; Causal</tspan><tspan x="319.5568333333332" dy="16.900000000000002">(Grouped Signed-SHAP + PCMCI Lag-1)</tspan></text>
+</g>
+<g class="node" data-id="O1" data-label="Dashboard Streamlit (6 Menu)
+Map Overview, Spatial, AI Forecast 1-6h,
+SHAP, PCMCI, Workspace Admin" data-shape="rectangle">
+  <rect x="506.24993333333305" y="1146.4" width="272.40099999999995" height="70.7" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="642.450433333333" y="1181.75" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="642.450433333333" dy="-12.350000000000001">Dashboard Streamlit (6 Menu)</tspan><tspan x="642.450433333333" dy="16.900000000000002">Map Overview, Spatial, AI Forecast 1-6h,</tspan><tspan x="642.450433333333" dy="16.900000000000002">SHAP, PCMCI, Workspace Admin</tspan></text>
+</g>
+<g class="node" data-id="O2" data-label="Early Warning Operasional
+Status: AMAN / NORMAL / WASPADA / SIAGA
+Rekomendasi DLH &amp; Dishub DKI" data-shape="rectangle">
+  <rect x="173.2449333333331" y="1146.4" width="305.00499999999994" height="70.7" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="325.7474333333331" y="1181.75" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="325.7474333333331" dy="-12.350000000000001">Early Warning Operasional</tspan><tspan x="325.7474333333331" dy="16.900000000000002">Status: AMAN / NORMAL / WASPADA / SIAGA</tspan><tspan x="325.7474333333331" dy="16.900000000000002">Rekomendasi DLH &amp; Dishub DKI</tspan></text>
+</g>
+<g class="node" data-id="O3" data-label="FastAPI Gateway (:8000)
+12 REST Endpoints + Swagger Docs (/docs)
+Export CSV &amp; Integrasi Sistem Eksternal" data-shape="rectangle">
+  <rect x="806.6509333333331" y="1146.4" width="293.149" height="70.7" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="953.2254333333331" y="1181.75" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="953.2254333333331" dy="-12.350000000000001">FastAPI Gateway (:8000)</tspan><tspan x="953.2254333333331" dy="16.900000000000002">12 REST Endpoints + Swagger Docs (/docs)</tspan><tspan x="953.2254333333331" dy="16.900000000000002">Export CSV &amp; Integrasi Sistem Eksternal</tspan></text>
+</g>
+</svg>
